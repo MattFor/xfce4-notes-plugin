@@ -56,7 +56,7 @@ public class NotesPlugin : Xfce.PanelPlugin {
 		}
 		if (!singleton_app.is_remote) {
 			singleton_app.activate.connect (() => {
-				application.show_hide_notes ();
+				application.show_hide_notes (false);
 			});
 		}
 

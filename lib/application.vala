@@ -1041,8 +1041,9 @@ namespace Xnp {
 		 * show_hide_notes:
 		 *
 		 * Show all the notes or hide them if they are all shown.
+		 * With raise, unfocused visible notes are raised instead of hidden.
 		 */
-		public void show_hide_notes () {
+		public void show_hide_notes (bool raise = true) {
 			bool invisible_found = false;
 			bool visible_found = false;
 			bool active_found = false;
@@ -1058,7 +1059,7 @@ namespace Xnp {
 				}
 			}
 
-			if (!active_found && visible_found) {
+			if (raise && !active_found && visible_found) {
 				present_windows ();
 			}
 			else if (invisible_found) {

@@ -102,7 +102,7 @@ static int main (string[] args) {
 	}
 
 	app.activate.connect (() => {
-		application.show_hide_notes ();
+		application.show_hide_notes (false);
 	});
 
 	GLib.Environment.set_application_name (_("Notes"));

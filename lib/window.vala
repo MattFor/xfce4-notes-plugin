@@ -83,7 +83,8 @@ namespace Xnp {
 		};
 
 		private int CORNER_MARGIN = 20;
-		private int RESIZE_MARGIN = 6;
+		private int RESIZE_MARGIN = 10;
+		private int RESIZE_MARGIN_SIDE = 20;
 		private double scroll_delta = 0;
 		private Gdk.Cursor CURSOR_TOP_LC = new Gdk.Cursor.for_display (Gdk.Display.get_default(), Gdk.CursorType.TOP_LEFT_CORNER);
 		private Gdk.Cursor CURSOR_TOP = new Gdk.Cursor.for_display (Gdk.Display.get_default(), Gdk.CursorType.TOP_SIDE);
@@ -493,8 +494,8 @@ namespace Xnp {
 
 			get_allocation (out allocation);
 
-			if (event.x > RESIZE_MARGIN && event.y > RESIZE_MARGIN
-				&& event.x < allocation.width - RESIZE_MARGIN
+			if (event.x > RESIZE_MARGIN_SIDE && event.y > RESIZE_MARGIN
+				&& event.x < allocation.width - RESIZE_MARGIN_SIDE
 				&& event.y < allocation.height - RESIZE_MARGIN) {
 				get_window ().set_cursor (null);
 				return false;

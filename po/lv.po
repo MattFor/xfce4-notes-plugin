@@ -38,7 +38,7 @@ msgstr "Ideāli piemērots ātrām piezīmēm"
 msgid ""
 "The selected directory (%s) already contains files. You must select or "
 "create an empty directory."
-msgstr "Izvēlētajā mapē (%s) jau ir faili. Jāizvēlas vai jāizveido tukša mape."
+msgstr "Izvēlētajā mapē (%s) jau ir datnes. Jāizvēlas vai jāizveido tukša mape."
 
 #: lib/application.vala:226
 #, c-format

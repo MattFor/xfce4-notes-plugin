@@ -17,11 +17,16 @@ force=false
 git remote get-url upstream >/dev/null 2>&1 \
     || git remote add upstream https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin.git
 # the other machine may have merged since: start from what is published
+before=$(git rev-parse HEAD)
 git fetch -q origin
 git merge -q --ff-only origin/master || {
     echo "This checkout and origin have diverged: sort that out first." >&2
     exit 1
 }
+# a fast-forward may have changed this script: run the new one
+if [ -z "${FORK_UPDATE_RERUN:-}" ] && ! git diff --quiet "$before" HEAD -- fork/update; then
+    FORK_UPDATE_RERUN=1 exec fork/update "$@"
+fi
 git fetch -q --no-tags upstream
 if ! git merge-base --is-ancestor upstream/master HEAD; then
     git merge -q --no-edit upstream/master || {

@@ -325,7 +325,7 @@ namespace Xnp {
 
 		private void notes_path_error (string message) {
 			var error_dialog = new Gtk.MessageDialog (null, 0, Gtk.MessageType.ERROR, Gtk.ButtonsType.CLOSE, _("Notes path is unacceptable"));
-			error_dialog.format_secondary_text (message);
+			error_dialog.format_secondary_text ("%s", message);
 			error_dialog.icon_name = "dialog-error";
 			error_dialog.title = _("Error");
 			error_dialog.run ();
@@ -360,7 +360,7 @@ namespace Xnp {
 					last_focus_order.prepend (name);
 				}
 				foreach (var name in last_focus_order) {
-					if ((entry = groups.find_custom (name, strcmp)) != null) {
+					if ((entry = groups.find_custom (name, (a, b) => { return strcmp (config_group (a), b); })) != null) {
 						groups.prepend (entry.data);
 						groups.remove_link (entry);
 					}
@@ -368,6 +368,11 @@ namespace Xnp {
 			}
 			catch (GLib.Error e) {
 			}
+		}
+
+		/* GKeyFile refuses [ and ] in group names, and a folder may have them */
+		private static string config_group (string window_name) {
+			return window_name.replace ("[", "%5B").replace ("]", "%5D");
 		}
 
 		public void quit () {
@@ -411,7 +416,9 @@ namespace Xnp {
 					if (id > 1) {
 						window_name = _("Notes %d").printf (id);
 					}
-					if (!window_name_exists (window_name)) {
+					/* A folder that exists already, for example one a sync tool just added, is not taken over */
+					if (!window_name_exists (window_name)
+					    && !GLib.FileUtils.test (Path.build_filename (this.notes_path, window_name), GLib.FileTest.EXISTS)) {
 						break;
 					}
 				}
@@ -427,7 +434,7 @@ namespace Xnp {
 
 			/* Insert initial notes */
 			string window_path = window_dir (window);
-			if (name == null || !GLib.FileUtils.test (window_path, GLib.FileTest.IS_DIR|GLib.FileTest.EXISTS)) {
+			if (name == null || !GLib.FileUtils.test (window_path, GLib.FileTest.IS_DIR)) {
 				try {
 					GLib.DirUtils.create_with_parents (window_path, 0700);
 					string note_path = "%s/%s".printf (window_path, _("Note %d").printf (1));
@@ -596,16 +603,17 @@ namespace Xnp {
 			var keyfile = new GLib.KeyFile ();
 			try {
 				keyfile.load_from_file (config_file, GLib.KeyFileFlags.NONE);
-				int winx = keyfile.get_integer (window.name, "PosX");
-				int winy = keyfile.get_integer (window.name, "PosY");
-				int width = keyfile.get_integer (window.name, "Width");
-				int height = keyfile.get_integer (window.name, "Height");
-				string[] tabs_order = keyfile.get_string_list (window.name, "TabsOrder");
-				int last_page = keyfile.get_integer (window.name, "LastTab");
-				bool above = keyfile.get_boolean (window.name, "Above");
-				bool sticky = keyfile.get_boolean (window.name, "Sticky");
-				double opacity = 1 - (double)keyfile.get_integer (window.name, "Transparency") / 100;
-				bool visible = keyfile.get_boolean (window.name, "Visible");
+				var group = config_group (window.name);
+				int winx = keyfile.get_integer (group, "PosX");
+				int winy = keyfile.get_integer (group, "PosY");
+				int width = keyfile.get_integer (group, "Width");
+				int height = keyfile.get_integer (group, "Height");
+				string[] tabs_order = keyfile.get_string_list (group, "TabsOrder");
+				int last_page = keyfile.get_integer (group, "LastTab");
+				bool above = keyfile.get_boolean (group, "Above");
+				bool sticky = keyfile.get_boolean (group, "Sticky");
+				double opacity = 1 - (double)keyfile.get_integer (group, "Transparency") / 100;
+				bool visible = keyfile.get_boolean (group, "Visible");
 
 				window.move (winx, winy);
 				window.resize (width, height);
@@ -661,6 +669,8 @@ namespace Xnp {
 		 * new one into place.
 		 */
 		private void reconcile_window (Xnp.Window window) {
+			if (this.window_list.find (window) == null)
+				return;
 			var path = window_dir (window);
 			var on_disk = new GenericSet<string> (str_hash, str_equal);
 			string[] new_names = {};
@@ -778,19 +788,21 @@ namespace Xnp {
 					win.get_geometry (out winx, out winy, out width, out height);
 					string[] tabs_order = win.get_note_names ();
 					int last_page = win.get_current_page ();
-					int transparency = (int)((1 - win.opacity) * 100);
+					/* GTK keeps the opacity in 1/255 steps: truncating lost a point on every restart */
+					int transparency = (int) ((1 - win.opacity) * 100 + 0.5);
+					var group = config_group (win.name);
 					bool visible = win.get_visible ();
 
-					keyfile.set_integer (win.name, "PosX", winx);
-					keyfile.set_integer (win.name, "PosY", winy);
-					keyfile.set_integer (win.name, "Width", width);
-					keyfile.set_integer (win.name, "Height", height);
-					keyfile.set_string_list (win.name, "TabsOrder", tabs_order);
-					keyfile.set_integer (win.name, "LastTab", last_page);
-					keyfile.set_boolean (win.name, "Above", win.above);
-					keyfile.set_boolean (win.name, "Sticky", win.sticky);
-					keyfile.set_double (win.name, "Transparency", transparency);
-					keyfile.set_boolean (win.name, "Visible", visible);
+					keyfile.set_integer (group, "PosX", winx);
+					keyfile.set_integer (group, "PosY", winy);
+					keyfile.set_integer (group, "Width", width);
+					keyfile.set_integer (group, "Height", height);
+					keyfile.set_string_list (group, "TabsOrder", tabs_order);
+					keyfile.set_integer (group, "LastTab", last_page);
+					keyfile.set_boolean (group, "Above", win.above);
+					keyfile.set_boolean (group, "Sticky", win.sticky);
+					keyfile.set_double (group, "Transparency", transparency);
+					keyfile.set_boolean (group, "Visible", visible);
 				}
 				string contents = keyfile.to_data (null);
 				if (contents != old_contents)
@@ -883,11 +895,15 @@ namespace Xnp {
 			if (res == Gtk.ResponseType.OK) {
 				weak string base_name = entry.text;
 				string name = parent == "." ? base_name : Path.build_filename (parent, base_name);
-				if (window_name_exists (name)) {
+				if (name == window.name) {
+					/* Unchanged */
+				}
+				else if (window_name_exists (name)) {
 					window.popup_error (_("The name %s is already in use").printf (name));
 				}
 				else {
 					if (!name_is_valid (base_name)) {
+						dialog.destroy ();
 						return;
 					}
 					try {
@@ -1004,6 +1020,8 @@ namespace Xnp {
 				this.root_window = null;
 			this.window_list.remove (window);
 			this.focus_order.remove (window);
+			/* The monitor's handlers hold the window: drop it, or both live on and keep watching */
+			window.monitor = null;
 			window.destroy ();
 		}
 

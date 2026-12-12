@@ -2,6 +2,12 @@
 
 What this fork changes over [Xfce Notes](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin). Upstream's own history is in [NEWS](NEWS).
 
+## [Unreleased]
+
+### Fixed
+
+- A new group never takes the name of a folder that already exists, however many groups there are.
+
 ## [1.0.1] - 19:33 CET 12-12-2026
 
 ### Fixed

@@ -469,8 +469,8 @@ namespace Xnp {
 			/* Set window name */
 			if (name == null) {
 				string window_name = _("Notes");
-				int len = (int)this.window_list.length ();
-				for (int id = 1; id <= len + 1; id++) {
+				/* Count on until a name is free: windows and folders both take names */
+				for (int id = 1; ; id++) {
 					if (id > 1) {
 						window_name = _("Notes %d").printf (id);
 					}

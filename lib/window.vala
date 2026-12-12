@@ -38,6 +38,7 @@ namespace Xnp {
 		private Xnp.TitleBarButton right_arrow_button;
 		private Xnp.TitleBarButton close_button;
 		private Gtk.Box content_box;
+		private Gtk.Box vbox_frame;
 		private Gtk.Notebook notebook;
 
 		private Gtk.UIManager ui;
@@ -83,8 +84,8 @@ namespace Xnp {
 		};
 
 		private int CORNER_MARGIN = 20;
-		private int RESIZE_MARGIN = 10;
-		private int RESIZE_MARGIN_SIDE = 20;
+		/* Used only when a stylesheet leaves the frame thinner than this */
+		private int MIN_RESIZE_BORDER = 3;
 		private double scroll_delta = 0;
 		private Gdk.Cursor CURSOR_TOP_LC = new Gdk.Cursor.for_display (Gdk.Display.get_default(), Gdk.CursorType.TOP_LEFT_CORNER);
 		private Gdk.Cursor CURSOR_TOP = new Gdk.Cursor.for_display (Gdk.Display.get_default(), Gdk.CursorType.TOP_SIDE);
@@ -282,7 +283,7 @@ namespace Xnp {
 			frame.modify_style (style);
 			frame.show ();
 			add (frame);
-			var vbox_frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+			this.vbox_frame = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
 
 			vbox_frame.spacing = 1;
 			vbox_frame.show ();
@@ -482,85 +483,83 @@ namespace Xnp {
 		 * Update mouse cursor.
 		 */
 		private bool window_motion_cb (Gdk.EventMotion event) {
-			Gtk.Allocation allocation;
-			Gdk.Cursor cursor;
-			void *widget;
-
-			event.window.get_user_data (out widget);
-			if (widget != this) {
+			if (event.window != get_window ()) {
 				get_window ().set_cursor (null);
 				return false;
 			}
 
-			get_allocation (out allocation);
-
-			if (event.x > RESIZE_MARGIN_SIDE && event.y > RESIZE_MARGIN
-				&& event.x < allocation.width - RESIZE_MARGIN_SIDE
-				&& event.y < allocation.height - RESIZE_MARGIN) {
+			Gdk.WindowEdge edge;
+			if (!edge_at (event.x, event.y, out edge)) {
 				get_window ().set_cursor (null);
 				return false;
 			}
-
-			// Top
-			if (event.y <= CORNER_MARGIN) {
-				// Top left corner
-				if (event.x <= CORNER_MARGIN)
-					cursor = CURSOR_TOP_LC;
-				// Top right corner
-				else if (event.x >= allocation.width - CORNER_MARGIN)
-					cursor = CURSOR_TOP_RC;
-				else
-					cursor = CURSOR_TOP;
-			}
-			// Bottom
-			else if (event.y > allocation.height - CORNER_MARGIN) {
-				// Bottom left corner
-				if (event.x <= CORNER_MARGIN)
-					cursor = CURSOR_BOTTOM_LC;
-				// Bottom right corner
-				else if (event.x >= allocation.width - CORNER_MARGIN)
-					cursor = CURSOR_BOTTOM_RC;
-				else
-					cursor = CURSOR_BOTTOM;
-			}
-			// Left
-			else if (event.x <= CORNER_MARGIN)
-				cursor = CURSOR_LEFT;
-			// Right
-			else
-				cursor = CURSOR_RIGHT;
 
 			this.notebook.motion_notify_event (event);
-			get_window ().set_cursor (cursor);
+			get_window ().set_cursor (edge_cursor (edge));
 			return true;
+		}
+
+		/**
+		 * edge_at:
+		 *
+		 * The resize border is the frame around the title bar and the notes,
+		 * measured as drawn, so it never covers a button whatever the theme
+		 * or stylesheet makes of it. Near a corner a side resizes both ways.
+		 */
+		private bool edge_at (double x, double y, out Gdk.WindowEdge edge) {
+			Gtk.Allocation outer, inner;
+			get_allocation (out outer);
+			this.vbox_frame.get_allocation (out inner);
+			edge = Gdk.WindowEdge.NORTH;
+
+			bool left = x < int.max (inner.x, MIN_RESIZE_BORDER);
+			bool right = x >= int.min (inner.x + inner.width, outer.width - MIN_RESIZE_BORDER);
+			bool top = y < int.max (inner.y, MIN_RESIZE_BORDER);
+			bool bottom = y >= int.min (inner.y + inner.height, outer.height - MIN_RESIZE_BORDER);
+			if (!left && !right && !top && !bottom)
+				return false;
+
+			if ((top || bottom) && !left && !right) {
+				left = x < CORNER_MARGIN;
+				right = x >= outer.width - CORNER_MARGIN;
+			}
+			else if ((left || right) && !top && !bottom) {
+				top = y < CORNER_MARGIN;
+				bottom = y >= outer.height - CORNER_MARGIN;
+			}
+
+			if (top)
+				edge = left ? Gdk.WindowEdge.NORTH_WEST : right ? Gdk.WindowEdge.NORTH_EAST : Gdk.WindowEdge.NORTH;
+			else if (bottom)
+				edge = left ? Gdk.WindowEdge.SOUTH_WEST : right ? Gdk.WindowEdge.SOUTH_EAST : Gdk.WindowEdge.SOUTH;
+			else
+				edge = left ? Gdk.WindowEdge.WEST : Gdk.WindowEdge.EAST;
+			return true;
+		}
+
+		private Gdk.Cursor edge_cursor (Gdk.WindowEdge edge) {
+			switch (edge) {
+				case Gdk.WindowEdge.NORTH_WEST: return CURSOR_TOP_LC;
+				case Gdk.WindowEdge.NORTH: return CURSOR_TOP;
+				case Gdk.WindowEdge.NORTH_EAST: return CURSOR_TOP_RC;
+				case Gdk.WindowEdge.WEST: return CURSOR_LEFT;
+				case Gdk.WindowEdge.EAST: return CURSOR_RIGHT;
+				case Gdk.WindowEdge.SOUTH_WEST: return CURSOR_BOTTOM_LC;
+				case Gdk.WindowEdge.SOUTH: return CURSOR_BOTTOM;
+				default: return CURSOR_BOTTOM_RC;
+			}
 		}
 
 		/**
 		 * window_pressed_cb:
 		 *
-		 * Start a window resize depending on mouse pointer location.
+		 * Start a window resize when the frame is pressed. Presses that
+		 * bubble up from the title bar or the notes are left alone.
 		 */
 		private bool window_pressed_cb (Gdk.EventButton event) {
-			var cursor = get_window ().get_cursor ();
-			Gdk.WindowEdge edge;
-
-			if (cursor == CURSOR_TOP)
-				edge = NORTH;
-			else if (cursor == CURSOR_BOTTOM)
-				edge = SOUTH;
-			else if (cursor == CURSOR_LEFT)
-				edge = WEST;
-			else if (cursor == CURSOR_RIGHT)
-				edge = EAST;
-			else if (cursor == CURSOR_TOP_LC)
-				edge = NORTH_WEST;
-			else if (cursor == CURSOR_TOP_RC)
-				edge = NORTH_EAST;
-			else if (cursor == CURSOR_BOTTOM_LC)
-				edge = SOUTH_WEST;
-			else if (cursor == CURSOR_BOTTOM_RC)
-				edge = SOUTH_EAST;
-			else
+			Gdk.WindowEdge edge = Gdk.WindowEdge.NORTH;
+			if (event.type != Gdk.EventType.BUTTON_PRESS || event.window != get_window ()
+			    || !edge_at (event.x, event.y, out edge))
 				return false;
 
 			begin_resize_drag (edge, (int)event.button,

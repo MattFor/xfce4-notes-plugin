@@ -25,6 +25,7 @@ namespace Xnp {
 		private string css_path_default;
 		private string css_path_system;
 		private string css_path_user;
+		private Gtk.CssProvider css_provider_frame;
 		private Gtk.CssProvider css_provider_color;
 		private Gtk.CssProvider css_provider_default;
 		private Gtk.CssProvider css_provider_system;
@@ -32,11 +33,31 @@ namespace Xnp {
 		private bool _use_gtk_style = true;
 		private Gdk.RGBA bg_color = {0};
 
+		/*
+		 * The frame is the resize border, so it is there with the theme's own
+		 * colours too. The note colour stylesheet draws over its colours.
+		 */
+		private const string FRAME_CSS = """
+window#notes-window frame {
+	padding: 8px 12px 10px 12px;
+	border: 1px solid shade (@theme_bg_color, 0.7);
+	background-color: shade (@theme_bg_color, 0.97);
+}
+""";
+
 		public ThemeGtkcss() {
 			css_path_default = "%s/gtk-3.0/gtk.css".printf (Config.PKGDATADIR);
 			css_path_system = "%s/xdg/xfce4/notes/gtk.css".printf (Config.SYSCONFDIR);
 			css_path_user = Xfce.resource_save_location (Xfce.ResourceType.CONFIG, "xfce4/notes/gtk.css", true);
 			css_provider_color = new Gtk.CssProvider ();
+			css_provider_frame = new Gtk.CssProvider ();
+			try {
+				css_provider_frame.load_from_data (FRAME_CSS);
+			} catch (GLib.Error e) {
+				warning ("%s", e.message);
+			}
+			Gtk.StyleContext.add_provider_for_screen (Gdk.Screen.get_default (), css_provider_frame,
+				Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
 		}
 
 		public bool use_gtk_style {

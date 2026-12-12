@@ -37,6 +37,7 @@ namespace Xnp {
 		private string default_notes_path;
 		private Xnp.Window? root_window = null;
 		private Xnp.Theme theme;
+		private HashTable<string, Xnp.WindowMonitor> folder_monitors = new HashTable<string, Xnp.WindowMonitor> (str_hash, str_equal);
 
 		private bool main_instance {
 			get {
@@ -194,6 +195,7 @@ namespace Xnp {
 				save_windows_configuration ();
 				foreach (var win in this.window_list.copy ())
 					destroy_window (win);
+				this.folder_monitors.remove_all ();
 				this.notes_path = new_notes_path;
 				load_windows ();
 				return;
@@ -208,6 +210,10 @@ namespace Xnp {
 			}
 
 			this.notes_path = new_notes_path;
+			foreach (var win in this.window_list)
+				set_window_monitor (win);
+			this.folder_monitors.remove_all ();
+			watch_folders ();
 		}
 
 		/* Every folder holding notes is a window named by its path; loose files go in a window named after the notes folder */
@@ -227,13 +233,14 @@ namespace Xnp {
 				groups.prepend (root_name);
 			}
 
-			if (groups.length () == 0) {
+			if (groups.length () == 0)
 				create_window ();
-				return;
+			else {
+				sort_groups_by_focus_order (ref groups);
+				foreach (var group_name in groups)
+					create_window (group_name, group_name == root_name);
 			}
-			sort_groups_by_focus_order (ref groups);
-			foreach (var group_name in groups)
-				create_window (group_name, group_name == root_name);
+			watch_folders ();
 		}
 
 		private void collect_groups (string dir_path, string? prefix, ref SList<string> groups, ref bool loose) {
@@ -380,7 +387,7 @@ namespace Xnp {
 		 * Creates a new Xnp.Window and stores it inside window_list.
 		 * If a name is given, it assumes it can load existing notes.
 		 */
-		public Xnp.Window? create_window (string? name = null, bool root = false) {
+		public Xnp.Window? create_window (string? name = null, bool root = false, bool show_new = true) {
 			var window = new Xnp.Window (this);
 			if (root)
 				this.root_window = window;
@@ -427,7 +434,7 @@ namespace Xnp {
 					GLib.FileUtils.set_contents_full (note_path, "", -1,
 						GLib.FileSetContentsFlags.CONSISTENT | GLib.FileSetContentsFlags.DURABLE,
 						0600);
-					this.load_window_data (window);
+					this.load_window_data (window, show_new);
 				}
 				catch (FileError e) {
 					window.popup_error (e.message);
@@ -436,7 +443,7 @@ namespace Xnp {
 				}
 			}
 			else {
-				this.load_window_data (window);
+				this.load_window_data (window, show_new);
 			}
 
 			/* Window monitor */
@@ -571,7 +578,7 @@ namespace Xnp {
 		 *
 		 * Load existing notes and configuration inside the window.
 		 */
-		private void load_window_data (Xnp.Window window) {
+		private void load_window_data (Xnp.Window window, bool show_new = true) {
 			/* Load notes */
 			string name;
 			string path = window_dir (window);
@@ -619,7 +626,8 @@ namespace Xnp {
 				if (width > 0 && height > 0) {
 					window.resize (width, height);
 				}
-				window.show ();
+				if (show_new)
+					window.show ();
 			}
 		}
 
@@ -631,33 +639,115 @@ namespace Xnp {
 		private void load_note (Xnp.Window window, string note_name) {
 			if (note_name.has_prefix ("."))
 				return;
-			string contents;
+			string contents, sum;
 			var file = File.new_build_filename (window_dir (window), note_name);
-			if (Xnp.FileUtils.read_text (file, out contents)) {
+			if (Xnp.FileUtils.read_text_sum (file, out contents, out sum)) {
 				var note = window.insert_note (note_name);
 				note.text = contents;
+				note.disk_sum = sum;
 				Xfconf.property_bind (xfconf_channel, "/global/font-description",
 						      typeof (string), note.text_view, "font");
 				note.backed = true;
 			}
 		}
 
-		/* Picks up note files whose monitor events arrived while the window was saving */
-		private void rescan_window (Xnp.Window window) {
+		/*
+		 * reconcile_window:
+		 *
+		 * Brings the window in line with its folder once the folder is quiet:
+		 * new files become tabs, changed files reload, removed files close.
+		 * Comparing with the disk, instead of reading each monitor event, also
+		 * covers sync tools that move the old copy away before they rename the
+		 * new one into place.
+		 */
+		private void reconcile_window (Xnp.Window window) {
 			var path = window_dir (window);
+			var on_disk = new GenericSet<string> (str_hash, str_equal);
+			string[] new_names = {};
 			try {
 				var dir = Dir.open (path, 0);
 				string? name;
 				while ((name = dir.read_name ()) != null) {
-					if (window.note_name_exists (name) || is_save_temp (window, name)
+					if (name.has_prefix (".") || is_save_temp (window, name)
 					    || !GLib.FileUtils.test (Path.build_filename (path, name), GLib.FileTest.IS_REGULAR))
 						continue;
-					external_event = true;
-					load_note (window, name);
-					external_event = false;
+					on_disk.add (name);
+					if (!window.note_name_exists (name))
+						new_names += name;
 				}
 			}
 			catch (FileError e) {
+				/* The folder is gone: every note in it is gone too */
+			}
+
+			foreach (var note_name in window.get_note_names ()) {
+				var note = window.find_note_by_name (note_name);
+				if (note == null)
+					continue;
+				if (on_disk.contains (note_name)) {
+					refresh_note (window, note);
+					continue;
+				}
+				/* Unsaved typing wins: the pending save writes the file back */
+				if (note.dirty)
+					continue;
+				window.externally_removed (note_name);
+				/* Closing the last note can delete the window */
+				if (this.window_list.find (window) == null)
+					return;
+			}
+
+			GLib.qsort_with_data<string> (new_names, sizeof (string), (a, b) => { return strcmp (a, b); });
+			foreach (var name in new_names) {
+				external_event = true;
+				load_note (window, name);
+				external_event = false;
+			}
+		}
+
+		/*
+		 * refresh_note:
+		 *
+		 * Reloads a note another program changed. If the note also has
+		 * unsaved changes, the file's version is kept as a note of its own
+		 * and the pending save writes ours: no side is lost.
+		 */
+		private void refresh_note (Xnp.Window window, Xnp.Note note) {
+			string contents, sum;
+			var file = File.new_build_filename (window_dir (window), note.name);
+			if (!Xnp.FileUtils.read_text_sum (file, out contents, out sum) || sum == note.disk_sum)
+				return;
+
+			if (note.dirty) {
+				keep_conflict_copy (window, note.name, contents);
+				note.disk_sum = sum;
+				return;
+			}
+
+			var adjustment = note.adjustment;
+			var cursor = note.cursor;
+			external_event = true;
+			note.text = contents;
+			external_event = false;
+			note.cursor = cursor;
+			note.adjustment = adjustment;
+			note.disk_sum = sum;
+			note.backed = true;
+		}
+
+		/* Saves the other side of a conflict next to the note, as "Name (conflict 2026-12-12 171510)" */
+		private void keep_conflict_copy (Xnp.Window window, string note_name, string contents) {
+			var stamp = new DateTime.now_local ().format ("%Y-%m-%d %H%M%S");
+			var base_name = _("%s (conflict %s)").printf (note_name, stamp);
+			var name = base_name;
+			for (int i = 2; window.note_name_exists (name) || window.note_file_exists (name); i++)
+				name = "%s %d".printf (base_name, i);
+			try {
+				GLib.FileUtils.set_contents_full (Path.build_filename (window_dir (window), name), contents, -1,
+					GLib.FileSetContentsFlags.CONSISTENT | GLib.FileSetContentsFlags.DURABLE, 0600);
+			}
+			catch (FileError e) {
+				warning ("Unable to keep the conflicting copy of '%s': %s", note_name, e.message);
 			}
 		}
 
@@ -667,37 +757,6 @@ namespace Xnp {
 			if (!/^(.+)\.[A-Za-z0-9]{6}$/.match (name, 0, out info))
 				return false;
 			return window.note_name_exists (info.fetch (1));
-		}
-
-		/**
-		 * reload_note:
-		 *
-		 * Reload externally updated note.
-		 */
-		private void reload_note (Xnp.Window window, string note_name) {
-			var note = window.find_note_by_name (note_name);
-
-			/* This should never occur */
-			if (note == null) {
-				warning ("Note '%s' not found in '%s'", note_name, window.name);
-				return;
-			}
-
-			note.backed = false;
-
-			string contents;
-			var file = File.new_build_filename (window_dir (window), note_name);
-			if (Xnp.FileUtils.read_text (file, out contents)) {
-				var adjustment = note.adjustment;
-				var cursor = note.cursor;
-				note.text = contents;
-				note.cursor = cursor;
-				note.adjustment = adjustment;
-				note.backed = true;
-			}
-
-			if (!note.backed)
-				window.externally_removed (note_name);
 		}
 
 		/**
@@ -767,7 +826,7 @@ namespace Xnp {
 		 */
 		private void save_note (Xnp.Window window, Xnp.Note note) {
 			string path = Path.build_filename (window_dir (window), note.name);
-			string old_contents;
+			string? old_contents = null;
 			try {
 				GLib.FileUtils.get_contents (path, out old_contents);
 			}
@@ -775,10 +834,16 @@ namespace Xnp {
 			}
 			try {
 				string contents = note.text;
-				if (contents != old_contents)
+				if (contents != old_contents) {
+					/* The file changed on disk since we last read it and that was not seen yet: keep it */
+					if (old_contents != null && note.disk_sum != null
+					    && Xnp.FileUtils.checksum (old_contents) != note.disk_sum)
+						keep_conflict_copy (window, note.name, old_contents);
 					GLib.FileUtils.set_contents_full (path, contents, -1,
 						GLib.FileSetContentsFlags.CONSISTENT | GLib.FileSetContentsFlags.DURABLE,
 						0600);
+				}
+				note.disk_sum = Xnp.FileUtils.checksum (contents);
 				note.dirty = false;
 				note.backed = true;
 			}
@@ -964,40 +1029,79 @@ namespace Xnp {
 			var path = File.new_for_path (window_dir (window));
 			window.monitor = new Xnp.WindowMonitor (path);
 
-			window.monitor.note_deleted.connect ((note_name) => {
-				window.externally_removed (note_name);
-			});
-
+			/* A plain rename keeps the tab where it is; everything else is settled by reconcile_window */
 			window.monitor.note_renamed.connect ((note_name, new_name) => {
-				if (window.note_name_exists (note_name)) {
+				if (window.note_name_exists (note_name) && !window.note_name_exists (new_name)
+				    && !window.note_file_exists (note_name) && !new_name.has_prefix (".")
+				    && GLib.FileUtils.test (Path.build_filename (window_dir (window), new_name), GLib.FileTest.IS_REGULAR))
 					window.rename_note (note_name, new_name);
-					return;
+			});
+
+			window.monitor.changed.connect (() => {
+				reconcile_window (window);
+			});
+		}
+
+		/*
+		 * rescan_groups:
+		 *
+		 * Opens a window, hidden, for each folder with notes that another
+		 * program (a sync tool, a file manager) added since the notes were
+		 * loaded, and keeps a monitor on every folder so the next one is seen.
+		 */
+		private void rescan_groups () {
+			if (!GLib.FileUtils.test (this.notes_path, GLib.FileTest.IS_DIR))
+				return;
+			var groups = new SList<string> ();
+			bool loose = false;
+			collect_groups (this.notes_path, null, ref groups, ref loose);
+			groups.reverse ();
+			foreach (var group_name in groups) {
+				if (!window_name_exists (group_name)
+				    && has_note_files (Path.build_filename (this.notes_path, group_name)))
+					create_window (group_name, false, false);
+			}
+			if (loose && this.root_window == null) {
+				var root_name = Path.get_basename (this.notes_path);
+				while (window_name_exists (root_name))
+					root_name = _("%s (top)").printf (root_name);
+				create_window (root_name, true, false);
+			}
+			watch_folders ();
+		}
+
+		/* One monitor per folder of the tree; windows watch their own notes */
+		private void watch_folders () {
+			var seen = new GenericSet<string> (str_hash, str_equal);
+			watch_folder (this.notes_path, seen);
+			string[] gone = {};
+			foreach (var dir_path in this.folder_monitors.get_keys ()) {
+				if (!seen.contains (dir_path))
+					gone += dir_path;
+			}
+			foreach (var dir_path in gone)
+				this.folder_monitors.remove (dir_path);
+		}
+
+		private void watch_folder (string dir_path, GenericSet<string> seen) {
+			seen.add (dir_path);
+			if (!this.folder_monitors.contains (dir_path)) {
+				var monitor = new Xnp.WindowMonitor (File.new_for_path (dir_path));
+				monitor.changed.connect (rescan_groups);
+				this.folder_monitors.insert (dir_path, monitor);
+			}
+			try {
+				var dir = Dir.open (dir_path, 0);
+				string? name;
+				while ((name = dir.read_name ()) != null) {
+					var path = Path.build_filename (dir_path, name);
+					if (!name.has_prefix (".") && GLib.FileUtils.test (path, GLib.FileTest.IS_DIR)
+					    && !GLib.FileUtils.test (path, GLib.FileTest.IS_SYMLINK))
+						watch_folder (path, seen);
 				}
-				/* Sync tools write a temporary file and rename it into place */
-				external_event = true;
-				load_note (window, new_name);
-				external_event = false;
-			});
-
-			window.monitor.rescan.connect (() => {
-				rescan_window (window);
-			});
-
-			window.monitor.note_created.connect ((note_name) => {
-				external_event = true;
-				load_note (window, note_name);
-				external_event = false;
-			});
-
-			window.monitor.note_updated.connect ((note_name) => {
-				external_event = true;
-				reload_note (window, note_name);
-				external_event = false;
-			});
-
-			window.monitor.note_exists.connect ((file) => {
-				return window.note_name_exists (file.get_basename ());
-			});
+			}
+			catch (FileError e) {
+			}
 		}
 
 		/*

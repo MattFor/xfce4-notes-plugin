@@ -28,6 +28,8 @@ namespace Xnp {
 		public ulong save_handler_id;
 		public ulong tab_handler_id;
 		public bool backed = true;
+		/* Checksum of the file as last read or written: tells another program's change from ours */
+		public string? disk_sum = null;
 
 		public string text {
 			owned get {

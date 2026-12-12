@@ -21,9 +21,22 @@ namespace Xnp {
 
 	namespace FileUtils {
 
-		/* UTF-8 text, or legacy text converted from the locale's charset, then Windows-1252, then Latin-1 */
+		public string checksum (string data) {
+			return GLib.Checksum.compute_for_string (GLib.ChecksumType.SHA256, data, data.length);
+		}
+
 		public bool read_text (File file, out string text) {
+			string sum;
+			return read_text_sum (file, out text, out sum);
+		}
+
+		/*
+		 * UTF-8 text, or legacy text converted from the locale's charset, then Windows-1252, then Latin-1.
+		 * sum is the checksum of the bytes on disk, before any conversion.
+		 */
+		public bool read_text_sum (File file, out string text, out string sum) {
 			text = "";
+			sum = "";
 			uint8[] data;
 			try {
 				file.load_contents (null, out data, null);
@@ -31,6 +44,7 @@ namespace Xnp {
 			catch (GLib.Error e) {
 				return false;
 			}
+			sum = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, data);
 
 			/* A NUL byte early on means binary */
 			for (int i = 0; i < int.min (data.length, 4096); i++) {

@@ -27,7 +27,7 @@ xfce4-notes &
 
 `~/.local/bin` must be on `PATH`. The app adds itself to the session autostart.
 
-It needs Meson, Vala and the Xfce 4.18 development files. On Void Linux: `xbps-install meson vala gettext xfce4-panel-devel libxfce4ui-devel xfconf-devel gtksourceview4-devel`. On Debian or Ubuntu: `apt install meson valac gettext libxfce4panel-2.0-dev libxfce4ui-2-dev libxfconf-0-dev libgtksourceview-4-dev`.
+It needs Meson, Vala, and the Xfce 4.18 development files with their Vala bindings (`.vapi` files). On Void Linux: `xbps-install meson vala gettext xfce4-panel-devel libxfce4ui-devel xfconf-devel gtksourceview4-devel`. Debian and Ubuntu leave the bindings out of their packages, so the build stops there with "Package `libxfce4ui-2` not found".
 
 ## Usage
 

@@ -417,13 +417,19 @@ namespace Xnp {
 			this.buffer.get_bounds (out start, out end);
 			var tokens = text.split (tag_char);
 
+			/* Segments alternate text and tags. A zero-width space in the text itself shows as a
+			 * "tags" segment that holds no tags: it is text, and the next segment may be tags. */
+			bool expect_tags = false;
 			for (int i = 0; tokens[i] != null; i++) {
 				string? literal = null;
-				if (i % 2 == 0)
+				if (!expect_tags) {
 					literal = tokens[i];
-				/* A zero-width space the user pasted is text, not a tag marker */
-				else if (!is_tag_segment (tokens[i]))
-					literal = tag_char + tokens[i] + (tokens[i + 1] != null ? tag_char : "");
+					expect_tags = true;
+				} else if (!is_tag_segment (tokens[i])) {
+					literal = tag_char + tokens[i];
+				} else {
+					expect_tags = false;
+				}
 
 				if (literal != null) {
 					// Text
@@ -466,7 +472,7 @@ namespace Xnp {
 		private static bool is_tag_segment (string token) {
 			if (regex_tag_segment == null) {
 				try {
-					regex_tag_segment = new Regex ("^(</?[bisu]>|☐|☑)*$");
+					regex_tag_segment = new Regex ("^(</?[bisu]>|☐|☑)+$");
 				} catch (GLib.RegexError e) {
 					critical ("%s", e.message);
 					return true;

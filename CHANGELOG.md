@@ -2,7 +2,7 @@
 
 What this fork changes over [Xfce Notes](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin). Upstream's own history is in [NEWS](NEWS).
 
-## [Unreleased]
+## [1.0.0] - 19:18 CET 12-12-2026
 
 Based on upstream master after 1.12.0.
 
@@ -35,3 +35,5 @@ Based on upstream master after 1.12.0.
 - Renaming a group to the name it already has no longer reports that the name is in use.
 - Links with quotes, backslashes or spaces open as written.
 - A new notes folder on another disk or partition gets the notes copied over, instead of failing with "Invalid cross-device link".
+
+[1.0.0]: https://github.com/MattFor/xfce4-notes-plugin/releases/tag/v1.0.0

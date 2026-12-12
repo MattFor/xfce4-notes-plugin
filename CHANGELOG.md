@@ -2,6 +2,15 @@
 
 What this fork changes over [Xfce Notes](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin). Upstream's own history is in [NEWS](NEWS).
 
+## [Unreleased]
+
+### Fixed
+
+- A large binary file in a group is rejected after its first 4 KB instead of being read whole. A file that is not UTF-8 and holds control characters is taken for binary, not legacy text.
+- The conflict copy made when a note changes on disk while you type is the file's exact bytes, also for legacy text.
+- A file named like a save in progress (`todo.AbC123`) opens as a note after two seconds, measured to the microsecond.
+- Moving the notes folder to another drive removes a half-copied file when the copy fails partway, follows a notes folder that is a symbolic link, and recognises a folder inside the notes folder however the path is written.
+
 ## [1.0.2] - 22:10 CET 12-12-2026
 
 ### Fixed

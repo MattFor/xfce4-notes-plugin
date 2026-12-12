@@ -39,6 +39,14 @@ namespace Xnp {
 			sum = "";
 			uint8[] data;
 			try {
+				/* A NUL byte in the first 4 KB means binary: a large binary file is not read further */
+				var head = new uint8[4096];
+				size_t head_length;
+				file.read ().read_all (head, out head_length);
+				for (size_t i = 0; i < head_length; i++) {
+					if (head[i] == 0)
+						return false;
+				}
 				file.load_contents (null, out data, null);
 			}
 			catch (GLib.Error e) {
@@ -54,6 +62,12 @@ namespace Xnp {
 			if (raw.validate (data.length)) {
 				text = raw.ndup (data.length);
 				return true;
+			}
+
+			/* Legacy text holds no control characters but tab, line breaks, form feed and escape */
+			foreach (var c in data) {
+				if (c < 0x20 && c != 0x09 && c != 0x0a && c != 0x0c && c != 0x0d && c != 0x1b)
+					return false;
 			}
 
 			string charset;

@@ -214,14 +214,16 @@ namespace Xnp {
 				/* rename(2) stops at a filesystem boundary: copy the notes, then remove the old folder.
 				 * Never into the notes folder itself, where the copy would copy itself. */
 				var target = GLib.FileUtils.test (new_notes_path, GLib.FileTest.EXISTS) ? new_notes_path : dirname;
-				if (new_notes_path.has_prefix (this.notes_path + "/")
+				var old_dir = File.new_for_path (this.notes_path);
+				if (File.new_for_path (new_notes_path).has_prefix (old_dir)
 				    || same_filesystem (this.notes_path, target)) {
 					notes_path_error (_("Unable to select directory for new notes path: %s").printf (rename_error));
 					return;
 				}
 				SList<File> created = null;
 				try {
-					copy_tree (File.new_for_path (this.notes_path), File.new_for_path (new_notes_path), ref created);
+					/* A notes folder that is a link is copied as the folder it points to */
+					copy_tree (old_dir, File.new_for_path (new_notes_path), ref created, true);
 				} catch (GLib.Error e) {
 					/* Take back what was copied: newest first, so files go before their folders */
 					foreach (var f in created) {
@@ -260,9 +262,24 @@ namespace Xnp {
 		}
 
 		/* Every file and folder it creates goes to the front of created */
-		private static void copy_tree (File src, File dest, ref SList<File> created) throws GLib.Error {
-			if (src.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) != FileType.DIRECTORY) {
-				src.copy (dest, FileCopyFlags.NOFOLLOW_SYMLINKS | FileCopyFlags.ALL_METADATA);
+		private static void copy_tree (File src, File dest, ref SList<File> created, bool follow = false) throws GLib.Error {
+			var flags = follow ? FileQueryInfoFlags.NONE : FileQueryInfoFlags.NOFOLLOW_SYMLINKS;
+			if (src.query_file_type (flags) != FileType.DIRECTORY) {
+				try {
+					src.copy (dest, FileCopyFlags.NOFOLLOW_SYMLINKS | FileCopyFlags.ALL_METADATA);
+				}
+				catch (IOError.EXISTS e) {
+					throw e;
+				}
+				catch (GLib.Error e) {
+					/* A copy that fails partway can leave part of the file behind */
+					try {
+						dest.delete ();
+					}
+					catch (GLib.Error e2) {
+					}
+					throw e;
+				}
 				created.prepend (dest);
 				return;
 			}
@@ -450,7 +467,8 @@ namespace Xnp {
 			for (int i = 0; i < window_name.length && plain; i++) {
 				char c = window_name[i];
 				if (c == '[' || c == ']' || (c >= 0 && c < 0x20) || c == 0x7f
-				    || (c == '%' && window_name[i + 1].isxdigit () && window_name[i + 2].isxdigit ()))
+				    || (c == '%' && i + 2 < window_name.length
+				        && window_name[i + 1].isxdigit () && window_name[i + 2].isxdigit ()))
 					plain = false;
 			}
 			if (plain)
@@ -827,7 +845,8 @@ namespace Xnp {
 		/* Written within the last SAVE_TEMP_AGE_MS: a save temp lives for less */
 		private static bool is_recent (string path) {
 			try {
-				var info = File.new_for_path (path).query_info (FileAttribute.TIME_MODIFIED, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+				var info = File.new_for_path (path).query_info (FileAttribute.TIME_MODIFIED + "," + FileAttribute.TIME_MODIFIED_USEC,
+					FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
 				var modified = info.get_modification_date_time ();
 				if (modified == null)
 					return false;
@@ -855,7 +874,15 @@ namespace Xnp {
 				return true;
 
 			if (note.dirty) {
-				keep_conflict_copy (window, note.name, contents.data);
+				/* The copy holds the file's own bytes, not the text converted from them */
+				uint8[] raw;
+				try {
+					GLib.FileUtils.get_data (file.get_path (), out raw);
+				}
+				catch (FileError e) {
+					raw = contents.data;
+				}
+				keep_conflict_copy (window, note.name, raw);
 				note.disk_sum = sum;
 				return true;
 			}
@@ -892,7 +919,7 @@ namespace Xnp {
 		/* g_file_set_contents () writes "<note>.XXXXXX" next to the note before renaming it into place */
 		private bool is_save_temp (Xnp.Window window, string name) {
 			MatchInfo info;
-			if (!/^(.+)\.[A-Za-z0-9]{6}$/.match (name, 0, out info))
+			if (!/^(.+)\.[A-Za-z0-9]{6}\z/.match (name, 0, out info))
 				return false;
 			return window.note_name_exists (info.fetch (1));
 		}
@@ -916,7 +943,7 @@ namespace Xnp {
 					win.get_geometry (out winx, out winy, out width, out height);
 					string[] tabs_order = win.get_note_names ();
 					int last_page = win.get_current_page ();
-					/* GTK keeps the opacity in 1/255 steps: truncating can lose a point on each save */
+					/* GTK keeps the opacity in 1/255 steps: truncating can lose a point each time it is read and saved */
 					int transparency = (int) ((1 - win.opacity) * 100 + 0.5);
 					var group = config_group (win.name);
 					bool visible = win.get_visible ();

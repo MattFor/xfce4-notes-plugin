@@ -34,5 +34,4 @@ Based on upstream master after 1.12.0.
 - The transparency no longer drops by one point on every restart.
 - Renaming a group to the name it already has no longer reports that the name is in use.
 - Links with quotes, backslashes or spaces open as written.
-- A closed group no longer keeps watching its folder.
 - A new notes folder on another disk or partition gets the notes copied over, instead of failing with "Invalid cross-device link".

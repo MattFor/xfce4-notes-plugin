@@ -62,8 +62,9 @@ echo "$head" >"$build/installed-commit"
 # It starts again on the desktop the old one used, so this works over ssh too.
 pids=$(pgrep -x -u "$(id -u)" xfce4-notes || true)
 if [ -n "$pids" ]; then
+    oldest=$(pgrep -o -x -u "$(id -u)" xfce4-notes || true)
     for v in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS; do
-        val=$(tr '\0' '\n' <"/proc/${pids%% *}/environ" 2>/dev/null | sed -n "s/^$v=//p")
+        val=$(tr '\0' '\n' <"/proc/$oldest/environ" 2>/dev/null | sed -n "s/^$v=//p")
         [ -z "$val" ] || export "$v=$val"
     done
     if [ -n "${DISPLAY:-}" ]; then

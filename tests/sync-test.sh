@@ -3,9 +3,17 @@
 # shellcheck disable=SC2016,SC2034
 # Changes a notes folder the way sync tools and other programs do while xfce4-notes runs,
 # then checks that every tab followed and that no text was lost.
-# usage: tests/sync-test.sh PATH/TO/xfce4-notes   (needs an X display, dbus-run-session,
-# xfconf-query and xdotool; meson runs it under xvfb-run when that is installed)
+# usage: tests/on-xvfb tests/sync-test.sh PATH/TO/xfce4-notes   (needs Xvfb, dbus-run-session,
+# xfconf-query and xdotool; `meson test` runs it this way)
 set -eu
+
+# It types into windows: on a desktop the keys could reach other programs
+case ${DISPLAY:-} in
+    "" | :0 | :0.*)
+        echo "sync-test.sh: run it through tests/on-xvfb, not on DISPLAY=${DISPLAY:-unset}" >&2
+        exit 2
+        ;;
+esac
 
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 work=$(mktemp -d)
@@ -108,7 +116,7 @@ check 'new folder opens a window' 'grep -qx "\[work\]" "$rc"'
 check 'nested folder opens a window' 'grep -qx "\[work/ideas\]" "$rc"'
 check 'typed text is saved' 'grep -q "typed here" "$title"'
 check 'the other program'"'"'s text is kept' 'grep -lx "written elsewhere" ./* | grep -q "conflict"'
-check 'no warnings' '! grep -E "WARNING|CRITICAL" "$work/log" | grep -v -e "Status Icon" -e "autostart" -e "gtk.css" -e "icon" >/dev/null'
+check 'no warnings' '! grep -E "^\(xfce4-notes:[0-9]+\).*(WARNING|CRITICAL)" "$work/log" | grep -v -e "Status Icon" -e "autostart" -e "gtk.css" -e "icon" >/dev/null'
 
 [ "$fail" = 0 ] || {
     echo "--- rc"

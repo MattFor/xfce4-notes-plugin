@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs a command on a private Xvfb display, so a GUI test never touches the desktop
+set -eu
+n=99
+while [ -e "/tmp/.X$n-lock" ] || [ -e "/tmp/.X11-unix/X$n" ]; do
+    n=$((n + 1))
+done
+Xvfb ":$n" -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 &
+xvfb=$!
+trap 'kill "$xvfb" 2>/dev/null || true' EXIT
+i=0
+while [ ! -e "/tmp/.X11-unix/X$n" ]; do
+    i=$((i + 1))
+    [ "$i" -le 100 ] || {
+        echo "Xvfb did not start" >&2
+        exit 1
+    }
+    sleep 0.1
+done
+DISPLAY=":$n" "$@"

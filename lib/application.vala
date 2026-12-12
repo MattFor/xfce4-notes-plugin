@@ -210,7 +210,13 @@ namespace Xnp {
 			save_notes ();
 			if (GLib.FileUtils.rename (this.notes_path, new_notes_path) != 0) {
 				var rename_error = strerror (errno);
-				/* rename(2) stops at a filesystem boundary: copy the notes, then remove the old folder */
+				/* rename(2) stops at a filesystem boundary: copy the notes, then remove the old folder.
+				 * Never into the notes folder itself, where the copy would copy itself. */
+				if (new_notes_path.has_prefix (this.notes_path + "/")
+				    || same_filesystem (this.notes_path, dirname)) {
+					notes_path_error (_("Unable to select directory for new notes path: %s").printf (rename_error));
+					return;
+				}
 				try {
 					copy_tree (File.new_for_path (this.notes_path), File.new_for_path (new_notes_path));
 				} catch (GLib.Error e) {
@@ -229,6 +235,18 @@ namespace Xnp {
 				set_window_monitor (win);
 			this.folder_monitors.remove_all ();
 			watch_folders ();
+		}
+
+		private static bool same_filesystem (string a, string b) {
+			try {
+				var id_a = File.new_for_path (a).query_info (FileAttribute.ID_FILESYSTEM, FileQueryInfoFlags.NONE)
+					.get_attribute_string (FileAttribute.ID_FILESYSTEM);
+				var id_b = File.new_for_path (b).query_info (FileAttribute.ID_FILESYSTEM, FileQueryInfoFlags.NONE)
+					.get_attribute_string (FileAttribute.ID_FILESYSTEM);
+				return id_a == id_b;
+			} catch (GLib.Error e) {
+				return true;
+			}
 		}
 
 		private static void copy_tree (File src, File dest) throws GLib.Error {

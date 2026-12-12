@@ -40,8 +40,10 @@ namespace Xnp {
 		private const string FRAME_CSS = """
 window#notes-window frame {
 	padding: 8px 12px 10px 12px;
-	border: 1px solid shade (@theme_bg_color, 0.7);
+	border: 1px solid alpha (@theme_fg_color, 0.3);
 	background-color: shade (@theme_bg_color, 0.97);
+	/* A tint from the text colour shows on dark and light themes, and outlives user CSS that recolours every frame */
+	background-image: linear-gradient(alpha (@theme_fg_color, 0.08), alpha (@theme_fg_color, 0.08));
 }
 """;
 

@@ -2,6 +2,12 @@
 
 What this fork changes over [Xfce Notes](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin). Upstream's own history is in [NEWS](NEWS).
 
+## [Unreleased]
+
+### Fixed
+
+- The frame shows on dark themes, and when your own `gtk.css` recolours every frame.
+
 ## [1.0.0] - 19:18 CET 12-12-2026
 
 Based on upstream master after 1.12.0.

@@ -53,20 +53,25 @@ meson test -C "$build" -q --no-rebuild >/dev/null || {
 meson install -C "$build" --quiet --no-rebuild >/dev/null
 echo "$head" >"$build/installed-commit"
 
-# A running tray app is the old build: TERM saves every note and the window layout first
+# A running tray app is the old build: TERM saves every note and the window layout first.
+# It starts again on the desktop the old one used, so this works over ssh too.
 pids=$(pgrep -x -u "$(id -u)" xfce4-notes || true)
 if [ -n "$pids" ]; then
-    # shellcheck disable=SC2086
-    kill -TERM $pids
-    i=0
-    while pgrep -x -u "$(id -u)" xfce4-notes >/dev/null && [ "$i" -lt 50 ]; do
-        sleep 0.1
-        i=$((i + 1))
+    for v in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS; do
+        val=$(tr '\0' '\n' <"/proc/${pids%% *}/environ" 2>/dev/null | sed -n "s/^$v=//p")
+        [ -z "$val" ] || export "$v=$val"
     done
     if [ -n "${DISPLAY:-}" ]; then
-        setsid -f "$bin" >/dev/null 2>&1
+        # shellcheck disable=SC2086
+        kill -TERM $pids
+        i=0
+        while pgrep -x -u "$(id -u)" xfce4-notes >/dev/null && [ "$i" -lt 50 ]; do
+            sleep 0.1
+            i=$((i + 1))
+        done
+        setsid -f "$bin" >/dev/null 2>&1 </dev/null
     else
-        echo "No DISPLAY here: start xfce4-notes from the desktop."
+        echo "Restart xfce4-notes from the desktop to use the new build."
     fi
 fi
 

@@ -164,9 +164,9 @@ namespace Xnp {
 
 				try {
 					if (GLib.Environment.find_program_in_path ("xfce-open") != null)
-						GLib.Process.spawn_command_line_async ("xfce-open "+link);
+						open_with ("xfce-open", link);
 					else
-						GLib.Process.spawn_command_line_async ("exo-open "+link);
+						open_with ("exo-open", link);
 					return false;
 				} catch (Error e) {
 				}
@@ -177,13 +177,13 @@ namespace Xnp {
 					message ("Unable to open link with default handler: %s", e.message);
 				}
 				try {
-					GLib.Process.spawn_command_line_async ("xdg-open "+link);
+					open_with ("xdg-open", link);
 					return false;
 				}
 				catch (Error e) {
 				}
 				try {
-					GLib.Process.spawn_command_line_async ("firefox "+link);
+					open_with ("firefox", link);
 					return false;
 				}
 				catch (Error e) {
@@ -329,6 +329,11 @@ namespace Xnp {
 			this.buffer.changed ();
 		}
 
+		/* The link is one argument as it is: quotes, backslashes and spaces in it stay */
+		private static void open_with (string program, string link) throws SpawnError {
+			GLib.Process.spawn_async (null, { program, link }, null, GLib.SpawnFlags.SEARCH_PATH, null, null);
+		}
+
 		/**
 		 * get_text_with_tags:
 		 *
@@ -413,10 +418,17 @@ namespace Xnp {
 			var tokens = text.split (tag_char);
 
 			for (int i = 0; tokens[i] != null; i++) {
-				if (i % 2 == 0) {
+				string? literal = null;
+				if (i % 2 == 0)
+					literal = tokens[i];
+				/* A zero-width space the user pasted is text, not a tag marker */
+				else if (!is_tag_segment (tokens[i]))
+					literal = tag_char + tokens[i] + (tokens[i + 1] != null ? tag_char : "");
+
+				if (literal != null) {
 					// Text
 					var offset = end.get_offset ();
-					this.buffer.insert (ref end, tokens[i], -1);
+					this.buffer.insert (ref end, literal, -1);
 					this.buffer.get_iter_at_offset (out start, offset);
 					tags.foreach ((tag) => {
 						this.buffer.apply_tag_by_name (tag, start, end);
@@ -447,6 +459,20 @@ namespace Xnp {
 					}
 				}
 			}
+		}
+
+		private static Regex? regex_tag_segment = null;
+
+		private static bool is_tag_segment (string token) {
+			if (regex_tag_segment == null) {
+				try {
+					regex_tag_segment = new Regex ("^(</?[bisu]>|☐|☑)*$");
+				} catch (GLib.RegexError e) {
+					critical ("%s", e.message);
+					return true;
+				}
+			}
+			return regex_tag_segment.match (token);
 		}
 
 		private string[] split_tags (string tags) {

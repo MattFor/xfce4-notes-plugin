@@ -47,6 +47,9 @@ wait_for() {
 
 export XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 export NOTES_BIN="$bin" NOTES_DIR="$notes" NOTES_WORK="$work"
+# The private bus may start a document portal, which mounts over $XDG_RUNTIME_DIR/doc: never the real one
+mkdir -m 0700 "$work/run"
+export XDG_RUNTIME_DIR="$work/run"
 
 dbus-run-session -- sh -c '
     xfconf-query -c xfce4-panel -p /plugins/notes/global/notes-path -n -t string -s "$NOTES_DIR"

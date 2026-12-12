@@ -1,11 +1,11 @@
 #!/bin/sh
+# check and wait_for evaluate their conditions later, so these stay in single quotes
+# shellcheck disable=SC2016,SC2034
 # Changes a notes folder the way sync tools and other programs do while xfce4-notes runs,
 # then checks that every tab followed and that no text was lost.
 # usage: tests/sync-test.sh PATH/TO/xfce4-notes   (needs an X display, dbus-run-session,
 # xfconf-query and xdotool; meson runs it under xvfb-run when that is installed)
 set -eu
-# check and wait_for evaluate their conditions later, so these stay in single quotes
-# shellcheck disable=SC2016,SC2034
 
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 work=$(mktemp -d)

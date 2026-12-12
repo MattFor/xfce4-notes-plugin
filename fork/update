@@ -1,0 +1,74 @@
+#!/bin/sh
+# Keeps this fork on upstream Xfce Notes and installs it into ~/.local.
+#   fork/update           fast-forward to what is published, merge upstream master, build, test,
+#                         install, restart a running tray app, then push the merge; does nothing
+#                         when the install is already current
+#   fork/update --force   build and install even when current
+# Needs meson, ninja, valac and the Xfce 4.18 development packages (see README.md).
+set -eu
+cd "$(dirname "$0")/.."
+force=false
+[ "${1:-}" != --force ] || force=true
+
+[ -z "$(git status --porcelain --untracked-files=no)" ] || {
+    echo "Uncommitted changes here: commit or stash them first." >&2
+    exit 1
+}
+git remote get-url upstream >/dev/null 2>&1 \
+    || git remote add upstream https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin.git
+# the other machine may have merged since: start from what is published
+git fetch -q origin
+git merge -q --ff-only origin/master || {
+    echo "This checkout and origin have diverged: sort that out first." >&2
+    exit 1
+}
+git fetch -q --no-tags upstream
+if ! git merge-base --is-ancestor upstream/master HEAD; then
+    git merge -q --no-edit upstream/master || {
+        echo "Upstream does not merge cleanly: resolve it, commit, then run this again." >&2
+        exit 1
+    }
+fi
+
+head=$(git rev-parse HEAD)
+bin=$HOME/.local/bin/xfce4-notes
+build="build-local"
+# a library update can break the old binary, so check that it still links
+if ! $force && [ "$(cat "$build/installed-commit" 2>/dev/null)" = "$head" ] \
+    && [ -x "$bin" ] && ! ldd "$bin" | grep -q 'not found'; then
+    echo "Xfce Notes (fork) at $(git rev-parse --short HEAD) is already installed."
+    exit
+fi
+
+if [ -d "$build" ]; then
+    meson setup --reconfigure "$build" --prefix="$HOME/.local" --buildtype=release >/dev/null
+else
+    meson setup "$build" --prefix="$HOME/.local" --buildtype=release >/dev/null
+fi
+meson compile -C "$build" >/dev/null
+meson test -C "$build" -q --no-rebuild >/dev/null || {
+    echo "Tests failed: see $build/meson-logs/testlog.txt. Nothing was installed." >&2
+    exit 1
+}
+meson install -C "$build" --quiet --no-rebuild >/dev/null
+echo "$head" >"$build/installed-commit"
+
+# A running tray app is the old build: TERM saves every note and the window layout first
+pids=$(pgrep -x -u "$(id -u)" xfce4-notes || true)
+if [ -n "$pids" ]; then
+    # shellcheck disable=SC2086
+    kill -TERM $pids
+    i=0
+    while pgrep -x -u "$(id -u)" xfce4-notes >/dev/null && [ "$i" -lt 50 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    if [ -n "${DISPLAY:-}" ]; then
+        setsid -f "$bin" >/dev/null 2>&1
+    else
+        echo "No DISPLAY here: start xfce4-notes from the desktop."
+    fi
+fi
+
+[ "$(git rev-parse origin/master)" = "$head" ] || git push -q origin master
+echo "Installed Xfce Notes (fork) at $(git rev-parse --short HEAD) into ~/.local."

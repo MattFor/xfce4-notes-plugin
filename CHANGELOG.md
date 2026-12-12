@@ -7,6 +7,14 @@ What this fork changes over [Xfce Notes](https://gitlab.xfce.org/panel-plugins/x
 ### Fixed
 
 - A new group never takes the name of a folder that already exists, however many groups there are.
+- Typing straight away in a new note no longer makes an empty conflict copy of it.
+- A note such as `todo.backup` keeps its tab when a note `todo` sits beside it.
+- A note file that turns into a binary file closes its tab and stays as it is on disk. A conflict copy is now an exact copy of the file.
+- A note with a NUL byte in it is no longer opened, so typing in it can no longer cut it short or garble its accents.
+- A literal checkbox or `<b>` after a zero-width space at the end of a line keeps its line break.
+- Two groups whose names differ only in `[ ]` against `%5B %5D` keep their own window settings.
+- When moving the notes folder to another drive fails partway, the copy made so far is taken back. An empty mounted drive can now be the new notes folder.
+- A note or group name cannot start with a dot, because hidden names are never read back.
 
 ## [1.0.1] - 19:33 CET 12-12-2026
 

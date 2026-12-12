@@ -24,6 +24,7 @@ namespace Xnp {
 
 	public class Application : GLib.Object {
 
+		private const int SAVE_TEMP_AGE_MS = 2000;
 		public string notes_path { get; set construct; }
 		public string config_file { get; construct; }
 		public bool system_tray_mode = false;
@@ -212,15 +213,24 @@ namespace Xnp {
 				var rename_error = strerror (errno);
 				/* rename(2) stops at a filesystem boundary: copy the notes, then remove the old folder.
 				 * Never into the notes folder itself, where the copy would copy itself. */
+				var target = GLib.FileUtils.test (new_notes_path, GLib.FileTest.EXISTS) ? new_notes_path : dirname;
 				if (new_notes_path.has_prefix (this.notes_path + "/")
-				    || same_filesystem (this.notes_path, dirname)) {
+				    || same_filesystem (this.notes_path, target)) {
 					notes_path_error (_("Unable to select directory for new notes path: %s").printf (rename_error));
 					return;
 				}
+				SList<File> created = null;
 				try {
-					copy_tree (File.new_for_path (this.notes_path), File.new_for_path (new_notes_path));
+					copy_tree (File.new_for_path (this.notes_path), File.new_for_path (new_notes_path), ref created);
 				} catch (GLib.Error e) {
-					notes_path_error (_("Unable to select directory for new notes path: %s").printf (rename_error));
+					/* Take back what was copied: newest first, so files go before their folders */
+					foreach (var f in created) {
+						try {
+							f.delete ();
+						} catch (GLib.Error e2) {
+						}
+					}
+					notes_path_error (_("Unable to select directory for new notes path: %s").printf (e.message));
 					return;
 				}
 				try {
@@ -249,19 +259,22 @@ namespace Xnp {
 			}
 		}
 
-		private static void copy_tree (File src, File dest) throws GLib.Error {
+		/* Every file and folder it creates goes to the front of created */
+		private static void copy_tree (File src, File dest, ref SList<File> created) throws GLib.Error {
 			if (src.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) != FileType.DIRECTORY) {
 				src.copy (dest, FileCopyFlags.NOFOLLOW_SYMLINKS | FileCopyFlags.ALL_METADATA);
+				created.prepend (dest);
 				return;
 			}
 			try {
 				dest.make_directory ();
+				created.prepend (dest);
 			} catch (IOError.EXISTS e) {
 			}
 			var children = src.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
 			FileInfo? info;
 			while ((info = children.next_file ()) != null)
-				copy_tree (src.get_child (info.get_name ()), dest.get_child (info.get_name ()));
+				copy_tree (src.get_child (info.get_name ()), dest.get_child (info.get_name ()), ref created);
 		}
 
 		private static void delete_tree (File file) throws GLib.Error {
@@ -430,7 +443,28 @@ namespace Xnp {
 
 		/* GKeyFile refuses [ and ] in group names, and a folder may have them */
 		private static string config_group (string window_name) {
-			return window_name.replace ("[", "%5B").replace ("]", "%5D");
+			/* A key file group cannot hold [ ] or control characters. Such a name, or one that looks
+			 * escaped already, is percent-escaped, % included: no two names share a group, and every
+			 * other name keeps its group as it was. */
+			bool plain = true;
+			for (int i = 0; i < window_name.length && plain; i++) {
+				char c = window_name[i];
+				if (c == '[' || c == ']' || (c >= 0 && c < 0x20) || c == 0x7f
+				    || (c == '%' && window_name[i + 1].isxdigit () && window_name[i + 2].isxdigit ()))
+					plain = false;
+			}
+			if (plain)
+				return window_name;
+
+			var group = new StringBuilder ();
+			for (int i = 0; i < window_name.length; i++) {
+				char c = window_name[i];
+				if (c == '%' || c == '[' || c == ']' || (c >= 0 && c < 0x20) || c == 0x7f)
+					group.append_printf ("%%%02X", (uchar) c);
+				else
+					group.append_c (c);
+			}
+			return group.str;
 		}
 
 		public void quit () {
@@ -475,8 +509,10 @@ namespace Xnp {
 						window_name = _("Notes %d").printf (id);
 					}
 					/* A folder that exists already, for example one a sync tool just added, is not taken over */
+					var path = Path.build_filename (this.notes_path, window_name);
 					if (!window_name_exists (window_name)
-					    && !GLib.FileUtils.test (Path.build_filename (this.notes_path, window_name), GLib.FileTest.EXISTS)) {
+					    && !GLib.FileUtils.test (path, GLib.FileTest.EXISTS)
+					    && !GLib.FileUtils.test (path, GLib.FileTest.IS_SYMLINK)) {
 						break;
 					}
 				}
@@ -567,6 +603,8 @@ namespace Xnp {
 					win.monitor.internal_change ();
 					var file = File.new_build_filename (window_dir (win), note.name);
 					file.create (FileCreateFlags.NONE);
+					/* Known as ours: typing before the folder settles is no conflict */
+					note.disk_sum = Xnp.FileUtils.checksum ("");
 					note.backed = true;
 				}
 				catch (GLib.Error e) {
@@ -732,16 +770,23 @@ namespace Xnp {
 			var path = window_dir (window);
 			var on_disk = new GenericSet<string> (str_hash, str_equal);
 			string[] new_names = {};
+			bool look_again = false;
 			try {
 				var dir = Dir.open (path, 0);
 				string? name;
 				while ((name = dir.read_name ()) != null) {
-					if (name.has_prefix (".") || is_save_temp (window, name)
+					if (name.has_prefix (".")
 					    || !GLib.FileUtils.test (Path.build_filename (path, name), GLib.FileTest.IS_REGULAR))
 						continue;
 					on_disk.add (name);
-					if (!window.note_name_exists (name))
-						new_names += name;
+					if (window.note_name_exists (name))
+						continue;
+					/* A save in progress is no new note: look again once it is renamed into place */
+					if (is_save_temp (window, name) && is_recent (Path.build_filename (path, name))) {
+						look_again = true;
+						continue;
+					}
+					new_names += name;
 				}
 			}
 			catch (FileError e) {
@@ -752,10 +797,9 @@ namespace Xnp {
 				var note = window.find_note_by_name (note_name);
 				if (note == null)
 					continue;
-				if (on_disk.contains (note_name)) {
-					refresh_note (window, note);
+				/* A file that is no longer text is handled like a removed one */
+				if (on_disk.contains (note_name) && refresh_note (window, note))
 					continue;
-				}
 				/* Unsaved typing wins: the pending save writes the file back */
 				if (note.dirty)
 					continue;
@@ -771,6 +815,28 @@ namespace Xnp {
 				load_note (window, name);
 				external_event = false;
 			}
+
+			if (look_again) {
+				GLib.Timeout.add (SAVE_TEMP_AGE_MS + 100, () => {
+					reconcile_window (window);
+					return GLib.Source.REMOVE;
+				});
+			}
+		}
+
+		/* Written within the last SAVE_TEMP_AGE_MS: a save temp lives for less */
+		private static bool is_recent (string path) {
+			try {
+				var info = File.new_for_path (path).query_info (FileAttribute.TIME_MODIFIED, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+				var modified = info.get_modification_date_time ();
+				if (modified == null)
+					return false;
+				var age = new DateTime.now_utc ().difference (modified);
+				return age >= 0 && age < SAVE_TEMP_AGE_MS * TimeSpan.MILLISECOND;
+			}
+			catch (GLib.Error e) {
+				return false;
+			}
 		}
 
 		/*
@@ -780,16 +846,18 @@ namespace Xnp {
 		 * unsaved changes, the file's version is kept as a note of its own
 		 * and the pending save writes ours: no side is lost.
 		 */
-		private void refresh_note (Xnp.Window window, Xnp.Note note) {
+		private bool refresh_note (Xnp.Window window, Xnp.Note note) {
 			string contents, sum;
 			var file = File.new_build_filename (window_dir (window), note.name);
-			if (!Xnp.FileUtils.read_text_sum (file, out contents, out sum) || sum == note.disk_sum)
-				return;
+			if (!Xnp.FileUtils.read_text_sum (file, out contents, out sum))
+				return false;
+			if (sum == note.disk_sum)
+				return true;
 
 			if (note.dirty) {
-				keep_conflict_copy (window, note.name, contents);
+				keep_conflict_copy (window, note.name, contents.data);
 				note.disk_sum = sum;
-				return;
+				return true;
 			}
 
 			var adjustment = note.adjustment;
@@ -801,17 +869,19 @@ namespace Xnp {
 			note.adjustment = adjustment;
 			note.disk_sum = sum;
 			note.backed = true;
+			return true;
 		}
 
 		/* Saves the other side of a conflict next to the note, as "Name (conflict 2026-12-12 171510)" */
-		private void keep_conflict_copy (Xnp.Window window, string note_name, string contents) {
+		private void keep_conflict_copy (Xnp.Window window, string note_name, uint8[] contents) {
 			var stamp = new DateTime.now_local ().format ("%Y-%m-%d %H%M%S");
 			var base_name = _("%s (conflict %s)").printf (note_name, stamp);
 			var name = base_name;
 			for (int i = 2; window.note_name_exists (name) || window.note_file_exists (name); i++)
 				name = "%s %d".printf (base_name, i);
 			try {
-				GLib.FileUtils.set_contents_full (Path.build_filename (window_dir (window), name), contents, -1,
+				/* Byte for byte: the file may hold anything */
+				GLib.FileUtils.set_contents_full (Path.build_filename (window_dir (window), name), (string) contents, contents.length,
 					GLib.FileSetContentsFlags.CONSISTENT | GLib.FileSetContentsFlags.DURABLE, 0600);
 			}
 			catch (FileError e) {
@@ -846,7 +916,7 @@ namespace Xnp {
 					win.get_geometry (out winx, out winy, out width, out height);
 					string[] tabs_order = win.get_note_names ();
 					int last_page = win.get_current_page ();
-					/* GTK keeps the opacity in 1/255 steps: truncating lost a point on every restart */
+					/* GTK keeps the opacity in 1/255 steps: truncating can lose a point on each save */
 					int transparency = (int) ((1 - win.opacity) * 100 + 0.5);
 					var group = config_group (win.name);
 					bool visible = win.get_visible ();
@@ -896,19 +966,20 @@ namespace Xnp {
 		 */
 		private void save_note (Xnp.Window window, Xnp.Note note) {
 			string path = Path.build_filename (window_dir (window), note.name);
-			string? old_contents = null;
+			uint8[]? old_data = null;
+			string? old_sum = null;
 			try {
-				GLib.FileUtils.get_contents (path, out old_contents);
+				GLib.FileUtils.get_data (path, out old_data);
+				old_sum = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, old_data);
 			}
 			catch (FileError e) {
 			}
 			try {
 				string contents = note.text;
-				if (contents != old_contents) {
+				if (Xnp.FileUtils.checksum (contents) != old_sum) {
 					/* The file changed on disk since we last read it and that was not seen yet: keep it */
-					if (old_contents != null && note.disk_sum != null
-					    && Xnp.FileUtils.checksum (old_contents) != note.disk_sum)
-						keep_conflict_copy (window, note.name, old_contents);
+					if (old_sum != null && note.disk_sum != null && old_sum != note.disk_sum)
+						keep_conflict_copy (window, note.name, old_data);
 					GLib.FileUtils.set_contents_full (path, contents, -1,
 						GLib.FileSetContentsFlags.CONSISTENT | GLib.FileSetContentsFlags.DURABLE,
 						0600);
@@ -1107,6 +1178,8 @@ namespace Xnp {
 
 			/* A plain rename keeps the tab where it is; everything else is settled by reconcile_window */
 			window.monitor.note_renamed.connect ((note_name, new_name) => {
+				if (this.window_list.find (window) == null)
+					return;
 				if (window.note_name_exists (note_name) && !window.note_name_exists (new_name)
 				    && !window.note_file_exists (note_name) && !new_name.has_prefix (".")
 				    && GLib.FileUtils.test (Path.build_filename (window_dir (window), new_name), GLib.FileTest.IS_REGULAR))
@@ -1204,6 +1277,17 @@ namespace Xnp {
 		 * Verify if the given name is valid for window and notes.
 		 */
 		private bool name_is_valid (string name) {
+			if (name.has_prefix (".")) {
+				/* Hidden names are skipped when the notes are read: the note or group would vanish */
+				var dot_dialog = new Gtk.MessageDialog (null, 0,
+					Gtk.MessageType.ERROR, Gtk.ButtonsType.CLOSE, _("The name \"%s\" is invalid."), name);
+				dot_dialog.format_secondary_text (_("A name cannot start with a dot."));
+				dot_dialog.icon_name = "dialog-error";
+				dot_dialog.title = _("Error");
+				dot_dialog.run ();
+				dot_dialog.destroy ();
+				return false;
+			}
 			bool res = GLib.Regex.match_simple ("^[^*|/\\:\"<>?]+$", name);
 			if (!res) {
 				var error_dialog = new Gtk.MessageDialog (null, 0,

@@ -425,7 +425,8 @@ namespace Xnp {
 				if (!expect_tags) {
 					literal = tokens[i];
 					expect_tags = true;
-				} else if (!is_tag_segment (tokens[i])) {
+				} else if (!is_tag_segment (tokens[i]) || tokens[i + 1] == null) {
+					/* Tags are always closed by a marker: an unclosed segment is text */
 					literal = tag_char + tokens[i];
 				} else {
 					expect_tags = false;
@@ -472,7 +473,7 @@ namespace Xnp {
 		private static bool is_tag_segment (string token) {
 			if (regex_tag_segment == null) {
 				try {
-					regex_tag_segment = new Regex ("^(</?[bisu]>|☐|☑)+$");
+					regex_tag_segment = new Regex ("^(</?[bisu]>|☐|☑)+\\z");
 				} catch (GLib.RegexError e) {
 					critical ("%s", e.message);
 					return true;

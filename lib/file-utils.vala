@@ -46,13 +46,11 @@ namespace Xnp {
 			}
 			sum = GLib.Checksum.compute_for_data (GLib.ChecksumType.SHA256, data);
 
-			/* A NUL byte early on means binary */
-			for (int i = 0; i < int.min (data.length, 4096); i++) {
-				if (data[i] == 0)
-					return false;
-			}
-
+			/* A NUL byte anywhere means binary: as text, everything after it would be lost */
 			unowned string raw = (string) data;
+			if (raw.length != data.length)
+				return false;
+
 			if (raw.validate (data.length)) {
 				text = raw.ndup (data.length);
 				return true;

@@ -203,10 +203,25 @@ namespace Xnp {
 
 			/* Create/move to the new path */
 			var dirname = Path.get_dirname (new_notes_path);
-			if (GLib.DirUtils.create_with_parents (dirname, 0700) != 0
-			    || GLib.FileUtils.rename (this.notes_path, new_notes_path) != 0) {
+			if (GLib.DirUtils.create_with_parents (dirname, 0700) != 0) {
 				notes_path_error (_("Unable to select directory for new notes path: %s").printf (strerror (errno)));
 				return;
+			}
+			save_notes ();
+			if (GLib.FileUtils.rename (this.notes_path, new_notes_path) != 0) {
+				var rename_error = strerror (errno);
+				/* rename(2) stops at a filesystem boundary: copy the notes, then remove the old folder */
+				try {
+					copy_tree (File.new_for_path (this.notes_path), File.new_for_path (new_notes_path));
+				} catch (GLib.Error e) {
+					notes_path_error (_("Unable to select directory for new notes path: %s").printf (rename_error));
+					return;
+				}
+				try {
+					delete_tree (File.new_for_path (this.notes_path));
+				} catch (GLib.Error e) {
+					warning ("%s", e.message);
+				}
 			}
 
 			this.notes_path = new_notes_path;
@@ -214,6 +229,31 @@ namespace Xnp {
 				set_window_monitor (win);
 			this.folder_monitors.remove_all ();
 			watch_folders ();
+		}
+
+		private static void copy_tree (File src, File dest) throws GLib.Error {
+			if (src.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) != FileType.DIRECTORY) {
+				src.copy (dest, FileCopyFlags.NOFOLLOW_SYMLINKS | FileCopyFlags.ALL_METADATA);
+				return;
+			}
+			try {
+				dest.make_directory ();
+			} catch (IOError.EXISTS e) {
+			}
+			var children = src.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+			FileInfo? info;
+			while ((info = children.next_file ()) != null)
+				copy_tree (src.get_child (info.get_name ()), dest.get_child (info.get_name ()));
+		}
+
+		private static void delete_tree (File file) throws GLib.Error {
+			if (file.query_file_type (FileQueryInfoFlags.NOFOLLOW_SYMLINKS) == FileType.DIRECTORY) {
+				var children = file.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+				FileInfo? info;
+				while ((info = children.next_file ()) != null)
+					delete_tree (file.get_child (info.get_name ()));
+			}
+			file.delete ();
 		}
 
 		/* Every folder holding notes is a window named by its path; loose files go in a window named after the notes folder */

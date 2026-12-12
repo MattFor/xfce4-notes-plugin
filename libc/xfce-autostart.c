@@ -72,6 +72,7 @@ xfce_autostart_set_full (gchar *name,
   gchar *relpath = NULL;
   gchar *usrfile = NULL;
   gchar *sysfile = NULL;
+  gchar *dirname = NULL;
   GKeyFile *keyfile;
   GError *error = NULL;
   gchar *data;
@@ -116,6 +117,8 @@ xfce_autostart_set_full (gchar *name,
     g_key_file_set_string (keyfile, G_KEY_FILE_DESKTOP_GROUP, G_KEY_FILE_DESKTOP_KEY_ICON, icon);
 
   data = g_key_file_to_data (keyfile, NULL, NULL);
+  dirname = g_path_get_dirname (usrfile);
+  g_mkdir_with_parents (dirname, 0700);
   if (g_file_set_contents (usrfile, data, -1, &error))
     {
       TRACE ("File updated:\n%s", data);
@@ -126,6 +129,8 @@ xfce_autostart_set_full (gchar *name,
       g_error_free (error);
     }
 
+  g_key_file_free (keyfile);
+  g_free (dirname);
   g_free (relpath);
   g_free (usrfile);
   g_free (sysfile);

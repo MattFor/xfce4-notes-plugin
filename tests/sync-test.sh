@@ -49,9 +49,11 @@ dbus-run-session -- sh -c '
 ' &
 session=$!
 
-wait_for '[ -s "$work/pid" ] && xdotool search --name "^(alpha|beta|gamma|delta)\$" >/dev/null 2>&1' 20
+# the title is the note's name; stock Xfce Notes puts the group's name and " - " before it
+names='(^| - )(alpha|beta|gamma|delta)$'
+wait_for '[ -s "$work/pid" ] && xdotool search --name "$names" >/dev/null 2>&1' 20
 pid=$(cat "$work/pid")
-win=$(xdotool search --name '^(alpha|beta|gamma|delta)$' | head -n 1)
+win=$(xdotool search --name "$names" | head -n 1)
 cd "$notes/notes"
 settle() { sleep 0.6; }
 
@@ -85,7 +87,7 @@ settle
 # Typing, and another program writing the same note before the save
 xdotool windowactivate --sync "$win" 2>/dev/null || xdotool windowfocus --sync "$win"
 xdotool key ctrl+End
-title=$(xdotool getwindowname "$win")
+title=$(xdotool getwindowname "$win" | sed 's/.* - //')
 xdotool type --delay 20 'typed here'
 printf 'written elsewhere\n' >".syncthing.$title.tmp"
 mv ".syncthing.$title.tmp" "$title"

@@ -28,3 +28,11 @@ Based on upstream master after 1.12.0.
 - A change from another program no longer throws away what you were typing.
 - The resize border no longer covers the close and arrow buttons.
 - The autostart entry is written even when `~/.config/autostart` does not exist yet.
+- Text with a zero-width space in it (pasted from a web page, say) keeps all its words after a reload.
+- A new group no longer takes the name of a folder that exists already and empties its first note.
+- Windows of folders with `[` or `]` in the name keep their place, size and settings.
+- The transparency no longer drops by one point on every restart.
+- Renaming a group to the name it already has no longer reports that the name is in use.
+- Links with quotes, backslashes or spaces open as written.
+- A closed group no longer keeps watching its folder.
+- An error about the notes path with `%` in it shows the path, instead of garbage or a crash.

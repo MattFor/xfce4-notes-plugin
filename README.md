@@ -6,7 +6,7 @@
 
 Fork of the Xfce sticky notes app that opens a plain folder of notes as it is and keeps up with Syncthing.
 
-![A note window with three tabs](docs/screenshot.png)
+![Two note folders open as two windows; a note edited while another machine changes it, which keeps the other version as a conflict note; and the same files on disk](docs/screenshot.png)
 
 ## Features
 

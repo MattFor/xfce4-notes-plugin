@@ -51,7 +51,7 @@ window#notes-window frame { padding: 8px 12px 10px 12px; }
 
 ### Updating
 
-`git pull && meson install -C build`, then restart `xfce4-notes`. `fork/update` also merges the newest upstream code first.
+`git pull && meson install -C build`, then restart `xfce4-notes`. `fork/update` also lists the newest upstream commits first and merges them when you answer `y`.
 
 ## Removal
 

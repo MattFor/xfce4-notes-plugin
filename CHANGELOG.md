@@ -2,6 +2,12 @@
 
 What this fork changes over [Xfce Notes](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin). Upstream's own history is in [NEWS](NEWS).
 
+## [Unreleased]
+
+### Changed
+
+- `fork/update` lists new upstream commits and asks before it merges them. Without a terminal, it does not merge.
+
 ## [1.0.3] - 23:30 CET 12-12-2026
 
 ### Fixed

@@ -2,7 +2,8 @@
 # Keeps this fork on upstream Xfce Notes and installs it into ~/.local.
 #   fork/update           fast-forward to what is published, merge upstream master, build, test,
 #                         install, restart a running tray app, then push the merge; does nothing
-#                         when the install is already current
+#                         when the install is already current. It shows new upstream commits and
+#                         asks first; without a terminal it does not merge.
 #   fork/update --force   build and install even when current
 # Needs meson, ninja, valac and the Xfce 4.18 development packages (see README.md).
 set -eu
@@ -29,10 +30,23 @@ if [ -z "${FORK_UPDATE_RERUN:-}" ] && ! git diff --quiet "$before" HEAD -- fork/
 fi
 git fetch -q --no-tags upstream
 if ! git merge-base --is-ancestor upstream/master HEAD; then
-    git merge -q --no-edit upstream/master || {
-        echo "Upstream does not merge cleanly: resolve it, commit, then run this again." >&2
-        exit 1
-    }
+    # upstream's code builds and runs on this machine after the merge, so a person looks first
+    yes=
+    if [ -t 0 ] && [ -t 1 ]; then
+        git log --oneline -n 40 HEAD..upstream/master | tr -d '\000-\010\013-\037\177'
+        git diff --stat HEAD...upstream/master | tail -n 25
+        echo "Everything: git -C $PWD diff HEAD...upstream/master"
+        printf 'Merge and build these commits? [y/N] '
+        read -r yes || true
+    fi
+    if [ "$yes" = y ]; then
+        git merge -q --no-edit upstream/master || {
+            echo "Upstream does not merge cleanly: resolve it, commit, then run this again." >&2
+            exit 1
+        }
+    else
+        echo "Upstream Xfce Notes has new commits, not merged: run $PWD/fork/update in a terminal and answer y." >&2
+    fi
 fi
 
 head=$(git rev-parse HEAD)

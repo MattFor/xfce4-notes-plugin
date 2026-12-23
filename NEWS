@@ -1,3 +1,34 @@
+1.12.1 (2026-12-23)
+======
+- Rename po/POTFILES.in to po/POTFILES
+- fix-insert: Fixed text boundary detection
+- gobject-linter: Fix strcmp_explicit_comparison
+- Use xfce_panel_gtk_show_about_dialog if available
+- window: Fix SSD visibility in Wayland WM's
+- cppcheck: Fix ignoredReturnValue
+- cppcheck: Fix knownConditionTrueFalse
+- gobject-linter: Fix strcmp_explicit_comparison
+- gobject-linter: Fix use_clear_functions
+- build: Bump min required versions
+- Leave default label for about dialog website
+- Fix CSS leak when running as internal
+- panel-plugin: claim org.xfce.Notes DBus name so activate dispatches 
+here
+- save dirty buffer 500ms after edit and fsync to disk
+- I18n: Update po/LINGUAS list
+- I18n: Update po/LINGUAS list
+- status-icon: Track icon theme change
+- Use standard icon names
+- build: Fix typo in optimization level
+- Fix possible overlapping checkboxes with links
+- Minor fixes
+- README.md: Add uninstall info
+- Remove autotools build
+- Translation Updates:
+  Czech, English (Canada), Georgian, Indonesian, Kazakh, Lao, Latvian,
+  Occitan (post 1500), Polish, Slovak, Slovenian, Spanish, Thai,
+  Uyghur, Vietnamese
+
 1.12.0 (2025-05-20)
 ======
 Meson has been added as a build system in this release, and the

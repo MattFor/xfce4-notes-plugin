@@ -1,0 +1,308 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Xfce
+# This file is distributed under the same license as the xfce-panel-plugins.xfce4-notes-plugin package.
+# 
+# Translators:
+# Robin van der Vliet <info@robinvandervliet.com>, 2016
+# Robin van der Vliet <info@robinvandervliet.com>, 2016
+msgid ""
+msgstr ""
+"Project-Id-Version: Xfce Panel Plugins\n"
+"Report-Msgid-Bugs-To: https://gitlab.xfce.org/\n"
+"POT-Creation-Date: 2025-01-19 12:50+0100\n"
+"PO-Revision-Date: 2013-07-03 19:09+0000\n"
+"Last-Translator: Robin van der Vliet <info@robinvandervliet.com>, 2016\n"
+"Language-Team: Esperanto (http://app.transifex.com/xfce/xfce-panel-plugins/language/eo/)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: eo\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/xfce4-notes-autostart.desktop.in:4 src/xfce4-notes-plugin.desktop.in:5
+#: src/xfce4-notes.desktop.in:5 lib/application.vala:313
+#: lib/application.vala:1002 lib/window.vala:95 lib/window.vala:212
+#: src/main-panel-plugin.vala:46 src/main-status-icon.vala:34
+#: src/main-status-icon.vala:107 src/main-settings-dialog.c:99
+msgid "Notes"
+msgstr "Notoj"
+
+#: src/xfce4-notes-autostart.desktop.in:5 src/xfce4-notes-plugin.desktop.in:6
+#: src/xfce4-notes.desktop.in:6 lib/application.vala:1004
+msgid "Ideal for your quick notes"
+msgstr "Ideala por viaj rapidaj notoj"
+
+#: lib/application.vala:214
+#, c-format
+msgid ""
+"The selected directory (%s) already contains files. You must select or "
+"create an empty directory."
+msgstr "La elektita dosierujo (%s) jam enhavas dosierojn. Vi devas elekti aŭ krei malplenan dosierujon."
+
+#: lib/application.vala:226
+#, c-format
+msgid "Unable to select directory for new notes path: %s"
+msgstr "Ne eblas elekti dosierujon por la nova vojo de notoj: %s"
+
+#: lib/application.vala:234
+msgid "Notes path is unacceptable"
+msgstr "La vojo de notoj ne estas akceptebla"
+
+#: lib/application.vala:237 lib/application.vala:884 lib/application.vala:982
+#: lib/window.vala:1337
+msgid "Error"
+msgstr "Eraro"
+
+#: lib/application.vala:317
+#, c-format
+msgid "Notes %d"
+msgstr "Notoj %d"
+
+#: lib/application.vala:338 lib/window.vala:1140
+#, c-format
+msgid "Note %d"
+msgstr "Noto %d"
+
+#: lib/application.vala:684
+msgid "Rename group"
+msgstr "Renomi grupon"
+
+#: lib/application.vala:704 lib/window.vala:1335
+#, c-format
+msgid "The name %s is already in use"
+msgstr "La nomo %s jam estas uzata"
+
+#: lib/application.vala:733
+msgid "Are you sure you want to delete this group?"
+msgstr "Ĉu vi certas, ke vi volas forigi ĉi tiun grupon?"
+
+#: lib/application.vala:881
+#, c-format
+msgid "The name \"%s\" is invalid."
+msgstr "La nomo \"%s\" estas nevalida."
+
+#: lib/application.vala:882
+#, c-format
+msgid "The invalid characters are: %s"
+msgstr "La nevalidaj signoj estas: %s"
+
+#: lib/application.vala:979
+msgid "Unable to open the settings dialog"
+msgstr "Ne eblas malfermi la agordan dialogon"
+
+#: lib/application.vala:1011
+msgid "translator-credits"
+msgstr "Robin van der Vliet <info@robinvandervliet.com>"
+
+#: lib/application.vala:1046 lib/window.vala:955
+msgid "_Add a new group"
+msgstr "_Aldoni novan grupon"
+
+#: lib/hypertextview.vala:201
+msgid "Insert checkbox"
+msgstr "Enmeti markobutonon"
+
+#: lib/hypertextview.vala:208
+msgid "Strikethrough"
+msgstr "Trastreko"
+
+#: lib/hypertextview.vala:209
+msgid "Underline"
+msgstr "Substreko"
+
+#: lib/hypertextview.vala:210
+msgid "Italic"
+msgstr "Kursiva"
+
+#: lib/hypertextview.vala:211
+msgid "Bold"
+msgstr "Grasa"
+
+#: lib/window.vala:290
+msgid "Menu"
+msgstr "Menuo"
+
+#: lib/window.vala:325
+#, c-format
+msgid "Hide (%s)"
+msgstr "Kaŝi (%s)"
+
+#: lib/window.vala:873 src/main-panel-plugin.vala:50
+#: src/main-status-icon.vala:68
+msgid "_Groups"
+msgstr "_Grupoj"
+
+#: lib/window.vala:884
+msgid "_New"
+msgstr "_Nova"
+
+#: lib/window.vala:885
+msgid "_Delete"
+msgstr "_Forigi"
+
+#: lib/window.vala:886
+msgid "_Rename"
+msgstr "_Renomi"
+
+#. Always on top
+#: lib/window.vala:890 src/main-settings-dialog.c:186
+msgid "Always on top"
+msgstr "Ĉiam supre"
+
+#: lib/window.vala:891
+msgid "Sticky window"
+msgstr "Fenestro sur ĉiuj laborspacoj"
+
+#: lib/window.vala:895 src/main-status-icon.vala:74
+msgid "_Properties"
+msgstr "_Ecoj"
+
+#: lib/window.vala:896 src/main-status-icon.vala:75
+msgid "_About"
+msgstr "_Pri"
+
+#: lib/window.vala:953
+msgid "_Rename group"
+msgstr "_Renomi grupon"
+
+#: lib/window.vala:954
+msgid "_Delete group"
+msgstr "_Forigi grupon"
+
+#: lib/window.vala:1254
+msgid "Are you sure you want to delete this note?"
+msgstr "Ĉu vi certas, ke vi volas forigi ĉi tiun noton?"
+
+#: lib/window.vala:1313
+msgid "Rename note"
+msgstr "Renomi noton"
+
+#: src/main-status-icon.vala:78
+msgid "_Quit"
+msgstr "_Eliri"
+
+#: src/main-settings-dialog.c:101
+msgid "_Close"
+msgstr "_Fermi"
+
+#: src/main-settings-dialog.c:121
+msgid "Global settings"
+msgstr "Ĉieaj agordoj"
+
+#: src/main-settings-dialog.c:129
+msgid "Background:"
+msgstr "Fono:"
+
+#: src/main-settings-dialog.c:142
+msgid "Font:"
+msgstr "Tiparo:"
+
+#: src/main-settings-dialog.c:154
+msgid "Tabs position:"
+msgstr "Pozicio de langetoj:"
+
+#. Hide from taskbar
+#: src/main-settings-dialog.c:161
+msgid "Hide notes from taskbar"
+msgstr "Kaŝi notojn el la taskostrio"
+
+#: src/main-settings-dialog.c:172
+msgid "Notes path:"
+msgstr "Vojo de notoj:"
+
+#: src/main-settings-dialog.c:181
+msgid "New group settings"
+msgstr "Agordoj de nova grupo"
+
+#. Sticky window
+#: src/main-settings-dialog.c:193
+msgid "Sticky"
+msgstr "Sur ĉiuj laborspacoj"
+
+#: src/main-settings-dialog.c:203
+msgid "Size:"
+msgstr "Grandeco:"
+
+#: src/main-settings-dialog.c:223 src/main-settings-dialog.c:231
+msgid "Select notes path"
+msgstr "Elekti vojon de notoj"
+
+#: src/main-settings-dialog.c:286
+msgid "None"
+msgstr "Nenio"
+
+#: src/main-settings-dialog.c:287
+msgid "Top"
+msgstr "Supre"
+
+#: src/main-settings-dialog.c:288
+msgid "Right"
+msgstr "Dekstra"
+
+#: src/main-settings-dialog.c:289
+msgid "Bottom"
+msgstr "Malsupre"
+
+#: src/main-settings-dialog.c:290
+msgid "Left"
+msgstr "Maldekstra"
+
+#: src/main-settings-dialog.c:306
+msgid "Small"
+msgstr "Malgranda"
+
+#: src/main-settings-dialog.c:307
+msgid "Normal"
+msgstr "Normala"
+
+#: src/main-settings-dialog.c:308
+msgid "Large"
+msgstr "Granda"
+
+#: src/main-settings-dialog.c:366
+msgid "Yellow"
+msgstr "Flava"
+
+#: src/main-settings-dialog.c:367
+msgid "Blue"
+msgstr "Blua"
+
+#: src/main-settings-dialog.c:368
+msgid "Green"
+msgstr "Verda"
+
+#: src/main-settings-dialog.c:369
+msgid "Indigo"
+msgstr "Indiga"
+
+#: src/main-settings-dialog.c:370
+msgid "Olive"
+msgstr "Oliva"
+
+#: src/main-settings-dialog.c:371
+msgid "Carmine"
+msgstr "Karmina"
+
+#: src/main-settings-dialog.c:372
+msgid "Mimosa"
+msgstr "Mimoza"
+
+#: src/main-settings-dialog.c:373
+msgid "White"
+msgstr "Blanka"
+
+#: src/main-settings-dialog.c:374
+msgid "Android"
+msgstr "Android"
+
+#: src/main-settings-dialog.c:375
+msgid "GTK+"
+msgstr "GTK+"
+
+#: src/main-settings-dialog.c:376
+msgid "Custom..."
+msgstr "Propra..."
+
+#: src/main-settings-dialog.c:507
+msgid "Background Color"
+msgstr "Fonkoloro"

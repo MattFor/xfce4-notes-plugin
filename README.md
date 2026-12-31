@@ -65,4 +65,4 @@ Report bugs in this fork on [GitHub](https://github.com/MattFor/xfce4-notes-plug
 
 ## License
 
-GPL-2.0-or-later, see [COPYING](COPYING). Upstream [Xfce Notes](https://docs.xfce.org/panel-plugins/xfce4-notes-plugin) by the Xfce developers, this fork by [MattFor](https://github.com/MattFor).
+GPL-2.0-or-later, see [COPYING](COPYING). Upstream [Xfce Notes](https://docs.xfce.org/panel-plugins/xfce4-notes-plugin) by the [Xfce developers](https://www.xfce.org), this fork by [MattFor](https://github.com/MattFor).
